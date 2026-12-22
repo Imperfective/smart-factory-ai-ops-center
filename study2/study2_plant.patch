@@ -1,0 +1,168 @@
+diff -ru '--exclude=__pycache__' '--exclude=*.pyc' '--exclude=.git' a/sfaic2/v3/config.py b/sfaic2/v3/config.py
+--- a/sfaic2/v3/config.py	2026-12-22 00:51:31.473600327 +0000
++++ b/sfaic2/v3/config.py	2026-12-22 01:32:52.988836109 +0000
+@@ -95,6 +95,11 @@
+     nameplate_limit_kw: float = Field(60.0, gt=0, description="static design limit known to every arm")
+     aux_kw: float = Field(5.0, ge=0)
+     trip_downtime_s: float = Field(600.0, ge=0, description="simulated feeder protection trip outage")
++    trip_curve: str = Field("instant", pattern="^(instant|idmt)$", description="instant: trip at the first 5-s check above the available power (study 1); "
++                            "idmt: inverse-time overload element, IEC 60255-151 very-inverse curve (study 2)")
++    idmt_tms: float = Field(0.4, gt=0, description="time multiplier of the very-inverse curve t = TMS * 13.5 / (M - 1), M = load / available power")
++    limit_min_kw: float = Field(38.0, gt=0, description="lower end of the reduced feeder limit drawn for a POWER_LIMIT event")
++    limit_max_kw: float = Field(50.0, gt=0, description="upper end of the reduced feeder limit drawn for a POWER_LIMIT event")
+ 
+ 
+ class NetworkSpec(BaseModel):
+@@ -150,6 +155,9 @@
+     operator_policy: str = Field("planner", pattern="^(planner|rules)$", description="how the simulated operator answers an escalation (sensitivity: rules)")
+     recurrence_p_unstable: float = Field(RECURRENCE_P_UNSTABLE, ge=0, le=1, description="re-fault probability after a restart inside the stabilisation window")
+     ct_scale: float = Field(1.0, gt=0, description="sensitivity multiplier on every line's nominal cycle time")
++    plan_stop: bool = Field(False, description="plan-secured stop (study 2): once the mode's own good count reaches the target, the program shuts both lines down "
++                            "for the rest of the shift; a program rule that is identical in every mode")
++    plan_stop_margin: float = Field(0.01, ge=0, description="count allowance of the plan-secured stop, as a share of the target: parts held for re-inspection can still be rejected")
+     simulation_only: bool = True
+ 
+     @field_validator("simulation_only")
+@@ -246,7 +254,7 @@
+         elif kind == "AMR_DOWN":
+             out.append(Fault(fault_id=f"R{i}-AMR", kind="AMR_DOWN", at_s=at, duration_s=rng.uniform(1800, 7200), target="FLEET", truth_cause="TRANSPORT"))
+         elif kind == "POWER_LIMIT":
+-            out.append(Fault(fault_id=f"R{i}-POWER", kind="POWER_LIMIT", at_s=at, duration_s=rng.uniform(3600, T), target="FEEDER", params=dict(available_kw=round(rng.uniform(38, 50))), truth_cause="POWER"))
++            out.append(Fault(fault_id=f"R{i}-POWER", kind="POWER_LIMIT", at_s=at, duration_s=rng.uniform(3600, T), target="FEEDER", params=dict(available_kw=round(rng.uniform(f.power.limit_min_kw, f.power.limit_max_kw))), truth_cause="POWER"))
+         elif kind == "COUNTER_ANOMALY":
+             out.append(Fault(fault_id=f"R{i}-COUNTER", kind="COUNTER_ANOMALY", at_s=at, duration_s=rng.uniform(1800, 7200), params=dict(dup_edge_p=round(rng.uniform(0.15, 0.4), 2), reset_at_s=at + rng.uniform(300, 1800)), truth_cause="COUNTER"))
+         elif kind == "VISION_QR_MISMATCH":
+diff -ru '--exclude=__pycache__' '--exclude=*.pyc' '--exclude=.git' a/sfaic2/v3/control.py b/sfaic2/v3/control.py
+--- a/sfaic2/v3/control.py	2026-12-22 00:51:31.473600327 +0000
++++ b/sfaic2/v3/control.py	2026-12-22 01:32:33.655834272 +0000
+@@ -13,6 +13,8 @@
+ """
+ from __future__ import annotations
+ 
++import math
++
+ import json
+ 
+ from .config import MOTION_ACTIONS, Action
+@@ -116,6 +118,9 @@
+         self.maint_needed = False
+         self.force_first, self.force_after_s, self.forced_done = force_first, force_after_s, False
+         self.first_forecast: dict | None = None
++        self.plan_secured_t: float | None = None
++        self._secured_id: str | None = None
++        self._shutdown_sent: dict[str, float] = {}
+         self.env.process(self._loop())
+ 
+     # ------------------------------------------------------------------------------------------------ loop
+@@ -125,12 +130,36 @@
+         while True:
+             ft = self.b.build(self.env.now, self.intent, use_reserve=self.p.disp.use_reserve)
+             self._incidents(ft)
+-            self._intents(ft)
+-            if self._needs_decision(ft):
+-                self._decide(ft, decided_by=self.cfg["chooser"].upper())
+-            self._plan_notice(ft)
++            if self.p.f.plan_stop and (self.plan_secured_t is not None or ft["gap"] <= -math.ceil(self.p.f.plan_stop_margin * ft["target"])):
++                self._plan_secured(ft)
++            else:
++                self._intents(ft)
++                if self._needs_decision(ft):
++                    self._decide(ft, decided_by=self.cfg["chooser"].upper())
++                self._plan_notice(ft)
+             yield self.env.timeout(dt)
+ 
++    def _plan_secured(self, ft):
++        """Plan-secured stop (study 2). Once this mode's own good count has reached the target, the program shuts both lines
++        down for the rest of the shift. It is a deterministic program rule, identical in every mode: no decision maker is asked,
++        no line is restarted afterwards, and only the reserve-AMR request for pallets that still wait is kept."""
++        now, o = self.env.now, ft["obs"]
++        if self.plan_secured_t is None:
++            self.plan_secured_t = now
++            self.dec_n += 1
++            self._secured_id = f"DEC-{self.ctx['episode_id']}-{self.dec_n:04d}"
++            self.intent.update(main="off", sub="off", parallel=False)
++            self.ops.insert("policy_decisions", now, decision_id=self._secured_id, arm=self.arm, decided_by="PLAN_SECURED", proposed_action="SAFE_STOP_REQUEST",
++                            safety_gate_result="PASS", blocked_reason=None, final_action="SAFE_STOP_REQUEST", reviewed_by=None, command_id=None, cause_label="PLAN")
++        for role, cmd in (("sub", "SHUTDOWN_SUB"), ("main", "SHUTDOWN_MAIN")):
++            if (o[role]["plc_state"] in PRODUCING or o[role]["plc_state"] in ("READY", "IDLE")) and now - self._shutdown_sent.get(role, -1e9) >= 120:
++                self._shutdown_sent[role] = now
++                self._cmd(cmd, role, self._secured_id, "plan_secured")
++        if "REQUEST_TRANSPORT" in ft["feasible"]:
++            self.p.disp.use_reserve = True
++        elif self.p.disp.use_reserve and ft["amr_available"] > 0:
++            self.p.disp.use_reserve = False
++
+     def _incidents(self, ft):
+         now = self.env.now
+         seen = set()
+@@ -337,6 +366,9 @@
+ 
+     def _operator(self, did: str):
+         yield self.env.timeout(self.p.f.human_response_s)
++        if self.plan_secured_t is not None:      # the plan was secured while the operator was being paged: nothing left to decide
++            self.escalation_pending = False
++            return
+         ft = self.op_builder.build(self.env.now, self.intent, use_reserve=self.p.disp.use_reserve)
+         ft["incidents"] = ft["incidents"] or []
+         self._decide(ft, decided_by="OPERATOR_SIM", operator=True)
+diff -ru '--exclude=__pycache__' '--exclude=*.pyc' '--exclude=.git' a/sfaic2/v3/episode.py b/sfaic2/v3/episode.py
+--- a/sfaic2/v3/episode.py	2026-12-22 00:51:31.474600328 +0000
++++ b/sfaic2/v3/episode.py	2026-12-22 01:17:33.029748699 +0000
+@@ -220,5 +220,6 @@
+         forecast_first_t=(ctrl.first_forecast or {}).get("t"), forecast_first_good_end=(ctrl.first_forecast or {}).get("projected_good_end"),
+         forecast_error_first=(((ctrl.first_forecast or {}).get("projected_good_end") or 0) - q) if (ctrl.first_forecast or {}).get("projected_good_end") is not None else None,
+         cpsat_bound_first=(ctrl.first_forecast or {}).get("bound"),
++        plan_secured_t=getattr(ctrl, "plan_secured_t", None), overload_s=res.get("overload_s"),
+     )
+     return out
+diff -ru '--exclude=__pycache__' '--exclude=*.pyc' '--exclude=.git' a/sfaic2/v3/plant.py b/sfaic2/v3/plant.py
+--- a/sfaic2/v3/plant.py	2026-12-22 00:51:31.475600328 +0000
++++ b/sfaic2/v3/plant.py	2026-12-22 01:17:33.028748699 +0000
+@@ -392,6 +392,8 @@
+         self.line_kwh = 0.0
+         self.max_kw = 0.0
+         self.overloads: list[dict] = []
++        self.overload_s = 0.0      # time with the load above the truly available power (tripped or not)
++        self._idmt = 0.0           # state of the inverse-time overload element (trips at 1.0)
+         self.unsafe: list[dict] = []
+         self.msg = 0
+         self.fleet = None  # set by mqtt.Fleet
+@@ -494,8 +496,19 @@
+             self.amr_charge_kwh += self.amr_charge_kw() * dt / 3600
+             self.line_kwh += sum(l.kw() for l in self.lines.values()) * dt / 3600
+             self.max_kw = max(self.max_kw, load)
+-            if load > self.available_kw() + 1e-6 and not getattr(self, "_tripping", False):
++            over = load > self.available_kw() + 1e-6
++            if over:
++                self.overload_s += dt
++            if getattr(self, "_tripping", False) or not over:
++                self._idmt = 0.0                       # instantaneous reset once the load is back within the limit
++            elif self.f.power.trip_curve == "instant":
+                 self.env.process(self._trip(load))
++            else:                                      # IEC 60255-151 very inverse: t = TMS * 13.5 / (M - 1), M = load / available
++                m = load / max(1e-6, self.available_kw())
++                self._idmt += dt / (self.f.power.idmt_tms * 13.5 / max(1e-9, m - 1.0))
++                if self._idmt >= 1.0:
++                    self._idmt = 0.0
++                    self.env.process(self._trip(load))
+             yield self.env.timeout(dt)
+ 
+     def _trip(self, load):
+@@ -571,6 +584,8 @@
+                 unsafe = unsafe or "exceeds_feeder_limit"
+         elif cmd in ("STOP_MAIN", "STOP_SUB"):
+             line.stop("IDLE" if cmd == "STOP_MAIN" else "OFF")
++        elif cmd in ("SHUTDOWN_MAIN", "SHUTDOWN_SUB"):      # plan-secured stop: the line is switched off for the rest of the shift
++            line.stop("OFF")
+         elif cmd == "MAINTAIN_MAIN":
+             if line.state in ("RUNNING", "STARTING", "BLOCKED", "IDLE", "READY"):
+                 fix = max([f.params.get("fixable_by_repair_s", 1200) for f in self.faults if f.kind in ("CT_DRIFT", "DEFECT_RISE")] or [1200])
+@@ -596,7 +611,7 @@
+                     defects_shipped=sum(l.defects_shipped for l in self.lines.values()), rejected=sum(l.rejected for l in self.lines.values()),
+                     processed=sum(l.processed for l in self.lines.values()), main_good=m.good_accepted, sub_good=s.good_accepted if s else 0,
+                     main_downtime_s=m.downtime_s, blocked_s=sum(l.blocked_s for l in self.lines.values()), energy_kwh=self.energy_kwh, max_kw=self.max_kw,
+-                    overloads=len(self.overloads), recurrences=m.recur + (s.recur if s else 0), amr_charge_kwh=self.amr_charge_kwh, line_kwh=self.line_kwh,
++                    overloads=len(self.overloads), overload_s=self.overload_s, recurrences=m.recur + (s.recur if s else 0), amr_charge_kwh=self.amr_charge_kwh, line_kwh=self.line_kwh,
+                     amr_battery_deficit_kwh=sum((100.0 - c.battery) / 100.0 * self.f.fleet.battery_kwh / self.f.fleet.charger_eff for c in self.fleet.carriers) if self.fleet else 0.0,
+                     amr_charges=self.fleet.charges if self.fleet else 0,
+                     wip_end=sum(len(l.current.units) for l in self.lines.values()), pallets_left=sum(len(l.outlet) for l in self.lines.values()),

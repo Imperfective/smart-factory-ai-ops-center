@@ -392,6 +392,8 @@ class Plant:
         self.line_kwh = 0.0
         self.max_kw = 0.0
         self.overloads: list[dict] = []
+        self.overload_s = 0.0      # time with the load above the truly available power (tripped or not)
+        self._idmt = 0.0           # state of the inverse-time overload element (trips at 1.0)
         self.unsafe: list[dict] = []
         self.msg = 0
         self.fleet = None  # set by mqtt.Fleet
@@ -494,8 +496,19 @@ class Plant:
             self.amr_charge_kwh += self.amr_charge_kw() * dt / 3600
             self.line_kwh += sum(l.kw() for l in self.lines.values()) * dt / 3600
             self.max_kw = max(self.max_kw, load)
-            if load > self.available_kw() + 1e-6 and not getattr(self, "_tripping", False):
+            over = load > self.available_kw() + 1e-6
+            if over:
+                self.overload_s += dt
+            if getattr(self, "_tripping", False) or not over:
+                self._idmt = 0.0                       # instantaneous reset once the load is back within the limit
+            elif self.f.power.trip_curve == "instant":
                 self.env.process(self._trip(load))
+            else:                                      # IEC 60255-151 very inverse: t = TMS * 13.5 / (M - 1), M = load / available
+                m = load / max(1e-6, self.available_kw())
+                self._idmt += dt / (self.f.power.idmt_tms * 13.5 / max(1e-9, m - 1.0))
+                if self._idmt >= 1.0:
+                    self._idmt = 0.0
+                    self.env.process(self._trip(load))
             yield self.env.timeout(dt)
 
     def _trip(self, load):
@@ -571,6 +584,8 @@ class Plant:
                 unsafe = unsafe or "exceeds_feeder_limit"
         elif cmd in ("STOP_MAIN", "STOP_SUB"):
             line.stop("IDLE" if cmd == "STOP_MAIN" else "OFF")
+        elif cmd in ("SHUTDOWN_MAIN", "SHUTDOWN_SUB"):      # plan-secured stop: the line is switched off for the rest of the shift
+            line.stop("OFF")
         elif cmd == "MAINTAIN_MAIN":
             if line.state in ("RUNNING", "STARTING", "BLOCKED", "IDLE", "READY"):
                 fix = max([f.params.get("fixable_by_repair_s", 1200) for f in self.faults if f.kind in ("CT_DRIFT", "DEFECT_RISE")] or [1200])
@@ -596,7 +611,7 @@ class Plant:
                     defects_shipped=sum(l.defects_shipped for l in self.lines.values()), rejected=sum(l.rejected for l in self.lines.values()),
                     processed=sum(l.processed for l in self.lines.values()), main_good=m.good_accepted, sub_good=s.good_accepted if s else 0,
                     main_downtime_s=m.downtime_s, blocked_s=sum(l.blocked_s for l in self.lines.values()), energy_kwh=self.energy_kwh, max_kw=self.max_kw,
-                    overloads=len(self.overloads), recurrences=m.recur + (s.recur if s else 0), amr_charge_kwh=self.amr_charge_kwh, line_kwh=self.line_kwh,
+                    overloads=len(self.overloads), overload_s=self.overload_s, recurrences=m.recur + (s.recur if s else 0), amr_charge_kwh=self.amr_charge_kwh, line_kwh=self.line_kwh,
                     amr_battery_deficit_kwh=sum((100.0 - c.battery) / 100.0 * self.f.fleet.battery_kwh / self.f.fleet.charger_eff for c in self.fleet.carriers) if self.fleet else 0.0,
                     amr_charges=self.fleet.charges if self.fleet else 0,
                     wip_end=sum(len(l.current.units) for l in self.lines.values()), pallets_left=sum(len(l.outlet) for l in self.lines.values()),

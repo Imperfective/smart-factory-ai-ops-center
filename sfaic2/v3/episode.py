@@ -220,5 +220,6 @@ def evaluate(sid, load, seed, arm, provider, f, faults, plant, fleet, disp, ctrl
         forecast_first_t=(ctrl.first_forecast or {}).get("t"), forecast_first_good_end=(ctrl.first_forecast or {}).get("projected_good_end"),
         forecast_error_first=(((ctrl.first_forecast or {}).get("projected_good_end") or 0) - q) if (ctrl.first_forecast or {}).get("projected_good_end") is not None else None,
         cpsat_bound_first=(ctrl.first_forecast or {}).get("bound"),
+        plan_secured_t=getattr(ctrl, "plan_secured_t", None), overload_s=res.get("overload_s"),
     )
     return out

@@ -13,6 +13,8 @@ Ablations (Jev information removed from R4's state): R4-noplan, R4-noct, R4-none
 """
 from __future__ import annotations
 
+import math
+
 import json
 
 from .config import MOTION_ACTIONS, Action
@@ -116,6 +118,9 @@ class Controller:
         self.maint_needed = False
         self.force_first, self.force_after_s, self.forced_done = force_first, force_after_s, False
         self.first_forecast: dict | None = None
+        self.plan_secured_t: float | None = None
+        self._secured_id: str | None = None
+        self._shutdown_sent: dict[str, float] = {}
         self.env.process(self._loop())
 
     # ------------------------------------------------------------------------------------------------ loop
@@ -125,11 +130,35 @@ class Controller:
         while True:
             ft = self.b.build(self.env.now, self.intent, use_reserve=self.p.disp.use_reserve)
             self._incidents(ft)
-            self._intents(ft)
-            if self._needs_decision(ft):
-                self._decide(ft, decided_by=self.cfg["chooser"].upper())
-            self._plan_notice(ft)
+            if self.p.f.plan_stop and (self.plan_secured_t is not None or ft["gap"] <= -math.ceil(self.p.f.plan_stop_margin * ft["target"])):
+                self._plan_secured(ft)
+            else:
+                self._intents(ft)
+                if self._needs_decision(ft):
+                    self._decide(ft, decided_by=self.cfg["chooser"].upper())
+                self._plan_notice(ft)
             yield self.env.timeout(dt)
+
+    def _plan_secured(self, ft):
+        """Plan-secured stop (study 2). Once this mode's own good count has reached the target, the program shuts both lines
+        down for the rest of the shift. It is a deterministic program rule, identical in every mode: no decision maker is asked,
+        no line is restarted afterwards, and only the reserve-AMR request for pallets that still wait is kept."""
+        now, o = self.env.now, ft["obs"]
+        if self.plan_secured_t is None:
+            self.plan_secured_t = now
+            self.dec_n += 1
+            self._secured_id = f"DEC-{self.ctx['episode_id']}-{self.dec_n:04d}"
+            self.intent.update(main="off", sub="off", parallel=False)
+            self.ops.insert("policy_decisions", now, decision_id=self._secured_id, arm=self.arm, decided_by="PLAN_SECURED", proposed_action="SAFE_STOP_REQUEST",
+                            safety_gate_result="PASS", blocked_reason=None, final_action="SAFE_STOP_REQUEST", reviewed_by=None, command_id=None, cause_label="PLAN")
+        for role, cmd in (("sub", "SHUTDOWN_SUB"), ("main", "SHUTDOWN_MAIN")):
+            if (o[role]["plc_state"] in PRODUCING or o[role]["plc_state"] in ("READY", "IDLE")) and now - self._shutdown_sent.get(role, -1e9) >= 120:
+                self._shutdown_sent[role] = now
+                self._cmd(cmd, role, self._secured_id, "plan_secured")
+        if "REQUEST_TRANSPORT" in ft["feasible"]:
+            self.p.disp.use_reserve = True
+        elif self.p.disp.use_reserve and ft["amr_available"] > 0:
+            self.p.disp.use_reserve = False
 
     def _incidents(self, ft):
         now = self.env.now
@@ -337,6 +366,9 @@ class Controller:
 
     def _operator(self, did: str):
         yield self.env.timeout(self.p.f.human_response_s)
+        if self.plan_secured_t is not None:      # the plan was secured while the operator was being paged: nothing left to decide
+            self.escalation_pending = False
+            return
         ft = self.op_builder.build(self.env.now, self.intent, use_reserve=self.p.disp.use_reserve)
         ft["incidents"] = ft["incidents"] or []
         self._decide(ft, decided_by="OPERATOR_SIM", operator=True)

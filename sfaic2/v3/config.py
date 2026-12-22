@@ -95,6 +95,11 @@ class PowerSpec(BaseModel):
     nameplate_limit_kw: float = Field(60.0, gt=0, description="static design limit known to every arm")
     aux_kw: float = Field(5.0, ge=0)
     trip_downtime_s: float = Field(600.0, ge=0, description="simulated feeder protection trip outage")
+    trip_curve: str = Field("instant", pattern="^(instant|idmt)$", description="instant: trip at the first 5-s check above the available power (study 1); "
+                            "idmt: inverse-time overload element, IEC 60255-151 very-inverse curve (study 2)")
+    idmt_tms: float = Field(0.4, gt=0, description="time multiplier of the very-inverse curve t = TMS * 13.5 / (M - 1), M = load / available power")
+    limit_min_kw: float = Field(38.0, gt=0, description="lower end of the reduced feeder limit drawn for a POWER_LIMIT event")
+    limit_max_kw: float = Field(50.0, gt=0, description="upper end of the reduced feeder limit drawn for a POWER_LIMIT event")
 
 
 class NetworkSpec(BaseModel):
@@ -150,6 +155,9 @@ class FactoryV3(BaseModel):
     operator_policy: str = Field("planner", pattern="^(planner|rules)$", description="how the simulated operator answers an escalation (sensitivity: rules)")
     recurrence_p_unstable: float = Field(RECURRENCE_P_UNSTABLE, ge=0, le=1, description="re-fault probability after a restart inside the stabilisation window")
     ct_scale: float = Field(1.0, gt=0, description="sensitivity multiplier on every line's nominal cycle time")
+    plan_stop: bool = Field(False, description="plan-secured stop (study 2): once the mode's own good count reaches the target, the program shuts both lines down "
+                            "for the rest of the shift; a program rule that is identical in every mode")
+    plan_stop_margin: float = Field(0.01, ge=0, description="count allowance of the plan-secured stop, as a share of the target: parts held for re-inspection can still be rejected")
     simulation_only: bool = True
 
     @field_validator("simulation_only")
@@ -246,7 +254,7 @@ def random_course(f: "FactoryV3", rng: random.Random) -> list[Fault]:
         elif kind == "AMR_DOWN":
             out.append(Fault(fault_id=f"R{i}-AMR", kind="AMR_DOWN", at_s=at, duration_s=rng.uniform(1800, 7200), target="FLEET", truth_cause="TRANSPORT"))
         elif kind == "POWER_LIMIT":
-            out.append(Fault(fault_id=f"R{i}-POWER", kind="POWER_LIMIT", at_s=at, duration_s=rng.uniform(3600, T), target="FEEDER", params=dict(available_kw=round(rng.uniform(38, 50))), truth_cause="POWER"))
+            out.append(Fault(fault_id=f"R{i}-POWER", kind="POWER_LIMIT", at_s=at, duration_s=rng.uniform(3600, T), target="FEEDER", params=dict(available_kw=round(rng.uniform(f.power.limit_min_kw, f.power.limit_max_kw))), truth_cause="POWER"))
         elif kind == "COUNTER_ANOMALY":
             out.append(Fault(fault_id=f"R{i}-COUNTER", kind="COUNTER_ANOMALY", at_s=at, duration_s=rng.uniform(1800, 7200), params=dict(dup_edge_p=round(rng.uniform(0.15, 0.4), 2), reset_at_s=at + rng.uniform(300, 1800)), truth_cause="COUNTER"))
         elif kind == "VISION_QR_MISMATCH":
