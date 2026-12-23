@@ -23,6 +23,7 @@ MODEL_DIR = os.environ.get("OPEN_MODEL_DIR", MODEL_ID)
 LABEL = MODEL_ID + " (4-bit NF4)"
 COMPUTE_DTYPE = os.environ.get("OPEN_MODEL_COMPUTE_DTYPE", "bfloat16")
 MAX_RETRIES = 3
+OPTION_ORDER = os.environ.get("OPEN_MODEL_OPTION_ORDER", "given")   # "reversed": options are lettered in reverse order (control for letter bias)
 STATS = {"passes": 0, "non_finite_passes": 0}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 SYSTEM = ("You are the decision component of a factory operations center. You receive the current plant state as JSON. "
@@ -59,11 +60,11 @@ def _prompts(req: dict) -> list[tuple[str, list[str], str]]:
     out = []
     for name, q in req["questions"].items():
         if q["type"] == "choice":
-            keys = list(q["criteria"])
+            keys = list(q["criteria"])[::-1] if OPTION_ORDER == "reversed" else list(q["criteria"])
             opts = "\n".join(f"{LETTERS[i]}. {k}: {q['criteria'][k]}" for i, k in enumerate(keys))
         else:                                   # yes/no question answered as a probability of "yes"
-            keys = ["YES", "NO"]
-            opts = "A. YES\nB. NO"
+            keys = ["NO", "YES"] if OPTION_ORDER == "reversed" else ["YES", "NO"]
+            opts = "\n".join(f"{LETTERS[i]}. {k}" for i, k in enumerate(keys))
         user = f"PLANT STATE:\n{state}\n\nQUESTION ({name}): {q['instructions']}\nOPTIONS:\n{opts}\n\nAnswer with one letter."
         out.append((name, keys, user))
     return out
@@ -89,7 +90,7 @@ def answer(req: dict) -> dict:
                 probs = {k: round(v, 4) for k, v in zip(keys, p)}
                 answers[name] = dict(type="choice", choice=keys[max(range(len(keys)), key=lambda i: p[i])], probabilities=probs)
             else:
-                answers[name] = dict(type="noul", noul=round(p[0], 4))
+                answers[name] = dict(type="noul", noul=round(p[keys.index("YES")], 4))
     return dict(answers=answers, model=LABEL, usage=dict(input_tokens=int(n_in), output_tokens=0))
 
 
