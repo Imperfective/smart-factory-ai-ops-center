@@ -1,0 +1,3 @@
+arm,matched_requests,same_action,agreement,open_model_choices,decision_model_choices
+R2,120,0,0.0,"{""RUN_PARALLEL"": 120}","{""CONTINUE_MAIN"": 120}"
+R4,402,248,0.6169154228855721,"{""CONTINUE_MAIN"": 161, ""RUN_PARALLEL"": 156, ""REQUEST_TRANSPORT"": 70, ""ESCALATE_HUMAN"": 14, ""RECOVER_MAIN"": 1}","{""CONTINUE_MAIN"": 259, ""REQUEST_TRANSPORT"": 68, ""RECOVER_MAIN"": 31, ""ESCALATE_HUMAN"": 23, ""RUN_PARALLEL"": 21}"

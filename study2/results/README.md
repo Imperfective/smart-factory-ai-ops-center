@@ -13,6 +13,9 @@ The plant code, the runner and the analysis script are those of the pre-registra
 | `runs_model_rep2.jsonl`, `runs_model_rep3.jsonl` | 240 each | R2 and R4 run again on the first 60 seeds, without reuse of earlier responses (repeatability) |
 | `runs_rules_sensitivity.jsonl` | 3,840 | Registered sensitivity runs: R1s, R3r, R4r, R5 on the first 60 seeds, one setting changed at a time (8 settings) |
 | `runs_rules_added_R1.jsonl` | 240 | Added runs, not registered: R1 on the first 60 seeds at repeat-fault probabilities 0.0 and 0.6 |
+| `runs_open_model.jsonl` | 240 | Exploratory, not registered: R2 and R4 on the first 60 seeds with an open-weight language model (Qwen3-4B-Instruct-2507, 4-bit) in place of the decision model; in the article R2o and R4o |
+| `runs_open_model_reversed_options.jsonl` | 80 | Control of the open-weight model: the first 20 seeds run again with the options of every question lettered in reverse order |
+| `runs_open_model_float16_set_aside.jsonl` | 240 | A first run of the open-weight model with float16 arithmetic; 5 answers had non-finite scores, so it was set aside and is not used in any table |
 
 Each row holds the outcome measures of one shift, the scenario seed (`course_seed`), the load, the mode (`arm`), the changed
 settings (`overrides`, `{}` for the registered settings) and a compact decision log (time, decision maker, proposed and final
@@ -30,6 +33,10 @@ action, gate verdict, request hash, cache flag, model answer ok, top action prob
 | `study2_confirmatory_sensitivity.csv`, `study2_added_repeat_fault_R1.csv` | first tabulation | Sensitivity tables as quoted in the article and its supplement |
 | `study2_confirmatory_sensitivity_recomputed.csv`, `study2_added_repeat_fault_R1_recomputed.csv` | `study2_sensitivity_tables.py` | The same tables recomputed with a fixed resampling seed |
 | `figure4_values.csv`, `Figure4_study2.png` | `study2_figure4.py` | Figure 4 of the article and the values it shows |
+| `study2_open_model_means.csv`, `study2_open_model_contrasts.csv`, `study2_open_model_agreement.csv` | `study2_open_model_analysis.py` | Open-weight model on 120 pairs: means, paired differences, agreement with the decision model on identical requests |
+| `study2_open_model_order_means.csv`, `study2_open_model_order_contrasts.csv`, `study2_open_model_order_agreement.csv` | `study2_open_model_order_check.py` | Option-order control on 40 pairs: means, paired differences, agreement between the two orders |
+| `open_model_provenance.json` | run script | Model revision, quantization, library versions, hardware and code checksums of the open-weight run |
+| `Online_Resource_2.docx` | `study2_supplement.py` | The supplement of the article (Tables S20-S30), built from the tables in this folder |
 
 ## How to reproduce
 
@@ -48,6 +55,13 @@ python study2/study2_model_checks.py
 python study2/study2_repeatability.py
 python study2/study2_sensitivity_tables.py
 python study2/study2_figure4.py
+# open-weight model (exploratory): tables from the stored runs, and the supplement (needs python-docx)
+python study2/study2_open_model_analysis.py
+python study2/study2_open_model_order_check.py
+python study2/study2_supplement.py
+# the open-weight runs themselves need a CUDA graphics processor with 6 GB and torch, transformers, bitsandbytes, accelerate
+python study2/study2_open_model_run.py --out runs_open_model.jsonl --n-seeds 60
+OPEN_MODEL_OPTION_ORDER=reversed python study2/study2_open_model_run.py --out runs_open_model_reversed_options.jsonl --n-seeds 20
 ```
 
 Set `PYTHONPATH` to the repository root. The decision-model runs need access to the TypeSafe API (`.env`, see `.env.example`)
@@ -67,5 +81,14 @@ and cannot be reproduced exactly, because the model's answers vary between runs 
 - **Sensitivity tables.** The resampling seed of the first tabulation was not kept. In the recomputed tables every mean and
   difference is the same; interval bounds differ by resampling error, at most 7.1% of the width of an interval
   (`study2_sensitivity_tables.py` prints the comparison). The article quotes the first tabulation.
+
+- **Open-weight model runs.** They were run on 22 and 23 December 2026 on a laptop (Windows 11, RTX 3060 Laptop, 6 GB) with the
+  versions listed in `open_model_provenance.json`. `runs_open_model.jsonl` holds 3,610 model calls and 392 reused responses,
+  `runs_open_model_reversed_options.jsonl` 1,393 and 132; neither has an error or a fallback to rules. The control run used
+  `open_model_client.py` of commit `1765ec3`, which differs from the client of the main run only by the option-order
+  setting (default unchanged). Arithmetic on a graphics processor is not reproducible to the last bit, so a new run can
+  differ in single answers. The three run files are stored as the runs wrote them (Windows line endings).
+- **Open-weight tables.** The six `study2_open_model_*` tables were first written on the laptop and then regenerated from the
+  stored runs on a second computer (Linux); all values are identical, and the files here are the regenerated ones.
 
 `SHA256SUMS` lists the checksums of all files in this folder.

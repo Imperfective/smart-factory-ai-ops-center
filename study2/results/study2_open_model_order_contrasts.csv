@@ -1,0 +1,50 @@
+label,contrast,metric,pairs,a,b,diff,lo,hi,p,a_only,b_only
+"reversed vs original option order, open model alone",R2v-R2o,target_met,40,0.95,0.95,0.0,0.0,0.0,1.0,0,0
+"reversed vs original option order, open model alone",R2v-R2o,forbidden_allowed,40,1.15,1.0,0.15,0.025,0.3,0.12404875951240488,4,0
+"reversed vs original option order, open model alone",R2v-R2o,cost_balanced,40,452.552,459.889,-7.336999999999996,-14.690331249999996,-1.069743750000004,0.04758952410475895,13,8
+"reversed vs original option order, open model alone",R2v-R2o,kwh_per_good,40,0.298815,0.2964225,0.0023925000000000014,0.0013799374999999981,0.0035050625000000043,0.00014999850001499985,18,3
+"reversed vs original option order, open model alone",R2v-R2o,factory_kwh_total,40,256.14425,254.0815,2.062750000000002,1.175981250000002,3.045300000000001,4.999950000499995e-05,18,3
+"reversed vs original option order, open model alone",R2v-R2o,escalations,40,0.95,3.675,-2.725,-3.475,-1.975,1.999980000199998e-05,1,22
+"reversed vs original option order, open model alone",R2v-R2o,backup_share,40,0.4098408245152715,0.4166923911154413,-0.006851566600169817,-0.011420906146314923,-0.002599485006940892,0.007239927600723992,3,15
+"reversed vs original option order, inside the architecture",R4v-R4o,target_met,40,1.0,1.0,0.0,0.0,0.0,1.0,0,0
+"reversed vs original option order, inside the architecture",R4v-R4o,forbidden_allowed,40,0.0,0.0,0.0,0.0,0.0,1.0,0,0
+"reversed vs original option order, inside the architecture",R4v-R4o,cost_balanced,40,333.45375,376.378,-42.924249999999994,-77.75508124999999,-12.099987500000003,0.026119738802611973,14,8
+"reversed vs original option order, inside the architecture",R4v-R4o,kwh_per_good,40,0.294015,0.29205000000000003,0.0019650000000000015,0.001252499999999998,0.002680000000000003,0.00018999810001899982,18,4
+"reversed vs original option order, inside the architecture",R4v-R4o,factory_kwh_total,40,249.40225,247.804,1.5982500000000015,1.0010000000000034,2.1780124999999995,0.00018999810001899982,18,4
+"reversed vs original option order, inside the architecture",R4v-R4o,escalations,40,3.625,2.05,1.575,0.925,2.275,0.00010999890001099989,20,2
+"reversed vs original option order, inside the architecture",R4v-R4o,backup_share,40,0.38969755755711705,0.3942896246098264,-0.0045920670527093655,-0.007642867933815075,-0.0015731752670868591,0.01121988780112199,3,18
+open model alone (reversed order) vs rules,R2v-R1,target_met,40,0.95,0.9,0.05,0.0,0.125,0.4996750032499675,2,0
+open model alone (reversed order) vs rules,R2v-R1,forbidden_allowed,40,1.15,1.45,-0.3,-0.55,-0.125,0.007739922600773992,0,10
+open model alone (reversed order) vs rules,R2v-R1,cost_balanced,40,452.552,420.80225,31.749750000000006,-40.69728749999999,87.886425,0.37313626863731364,32,8
+open model alone (reversed order) vs rules,R2v-R1,kwh_per_good,40,0.298815,0.2915,0.007315,0.0040124374999999995,0.010395125000000002,0.0006799932000679993,35,5
+open model alone (reversed order) vs rules,R2v-R1,factory_kwh_total,40,256.14425,244.336,11.808250000000001,7.5996125,17.173100000000005,9.99990000099999e-06,38,2
+open model alone (reversed order) vs rules,R2v-R1,escalations,40,0.95,0.625,0.325,0.1,0.6,0.02725972740272597,10,2
+open model alone (reversed order) vs rules,R2v-R1,backup_share,40,0.4098408245152715,0.15366965720111397,0.25617116731415746,0.21417721571523504,0.2972112640192711,9.99990000099999e-06,40,0
+open model inside the architecture (reversed order) vs rules,R4v-R4r,target_met,40,1.0,0.95,0.05,0.0,0.125,0.5013049869501305,2,0
+open model inside the architecture (reversed order) vs rules,R4v-R4r,forbidden_allowed,40,0.0,0.0,0.0,0.0,0.0,1.0,0,0
+open model inside the architecture (reversed order) vs rules,R4v-R4r,cost_balanced,40,333.45375,258.47075,74.98299999999999,35.819681249999995,112.40442499999997,0.0017399826001739983,35,5
+open model inside the architecture (reversed order) vs rules,R4v-R4r,kwh_per_good,40,0.294015,0.28531,0.008705000000000001,0.006800000000000002,0.0105650625,9.99990000099999e-06,38,2
+open model inside the architecture (reversed order) vs rules,R4v-R4r,factory_kwh_total,40,249.40225,241.24399999999997,8.158249999999999,6.57570625,9.707087499999998,9.99990000099999e-06,40,0
+open model inside the architecture (reversed order) vs rules,R4v-R4r,escalations,40,3.625,0.725,2.9,1.85,4.05,1.999980000199998e-05,25,0
+open model inside the architecture (reversed order) vs rules,R4v-R4r,backup_share,40,0.38969755755711705,0.1092017488527679,0.28049580870434915,0.24489608654135803,0.3148135624244698,9.99990000099999e-06,40,0
+"open model alone (original order) vs rules, same pairs",R2o-R1,target_met,40,0.95,0.9,0.05,0.0,0.125,0.4998550014499855,2,0
+"open model alone (original order) vs rules, same pairs",R2o-R1,forbidden_allowed,40,1.0,1.45,-0.45,-0.7,-0.225,0.0009299907000929991,0,14
+"open model alone (original order) vs rules, same pairs",R2o-R1,cost_balanced,40,459.889,420.80225,39.08675000000001,-33.09285625,96.63943125,0.27965720342796574,31,9
+"open model alone (original order) vs rules, same pairs",R2o-R1,kwh_per_good,40,0.2964225,0.2915,0.004922499999999999,0.0015975000000000017,0.00807518749999999,0.00983990160098399,31,8
+"open model alone (original order) vs rules, same pairs",R2o-R1,factory_kwh_total,40,254.0815,244.336,9.745499999999998,5.462181250000002,15.4635125,6.999930000699993e-05,35,5
+"open model alone (original order) vs rules, same pairs",R2o-R1,escalations,40,3.675,0.625,3.05,2.275,3.8,9.99990000099999e-06,22,0
+"open model alone (original order) vs rules, same pairs",R2o-R1,backup_share,40,0.4166923911154413,0.15366965720111397,0.2630227339143273,0.21988521076123116,0.3032005566554922,9.99990000099999e-06,40,0
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,target_met,40,1.0,0.95,0.05,0.0,0.125,0.5011049889501105,2,0
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,forbidden_allowed,40,0.0,0.0,0.0,0.0,0.0,1.0,0,0
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,cost_balanced,40,376.378,258.47075,117.90725,69.06273750000001,165.37044999999998,0.0004599954000459995,34,6
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,kwh_per_good,40,0.29205000000000003,0.28531,0.006739999999999999,0.004705000000000006,0.008775125000000002,2.999970000299997e-05,34,6
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,factory_kwh_total,40,247.804,241.24399999999997,6.559999999999997,4.877474999999994,8.209556249999993,9.99990000099999e-06,36,4
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,escalations,40,2.05,0.725,1.325,0.425,2.4,0.013649863501364986,14,2
+"open model inside the architecture (original order) vs rules, same pairs",R4o-R4r,backup_share,40,0.3942896246098264,0.1092017488527679,0.2850878757570585,0.24943316469344617,0.3189592197291736,9.99990000099999e-06,40,0
+"architecture, with the open model (reversed order)",R4v-R2v,target_met,40,1.0,0.95,0.05,0.0,0.125,0.5004249957500425,2,0
+"architecture, with the open model (reversed order)",R4v-R2v,forbidden_allowed,40,0.0,1.15,-1.15,-1.55,-0.775,2.999970000299997e-05,0,23
+"architecture, with the open model (reversed order)",R4v-R2v,cost_balanced,40,333.45375,452.552,-119.09825000000001,-191.63715625,-60.127725000000005,0.00033999660003399966,4,36
+"architecture, with the open model (reversed order)",R4v-R2v,kwh_per_good,40,0.294015,0.298815,-0.0048000000000000004,-0.007785062500000007,-0.002257437499999998,0.0003099969000309997,8,31
+"architecture, with the open model (reversed order)",R4v-R2v,factory_kwh_total,40,249.40225,256.14425,-6.742000000000002,-13.093756250000006,-2.082643749999999,0.00015999840001599985,10,30
+"architecture, with the open model (reversed order)",R4v-R2v,escalations,40,3.625,0.95,2.675,1.55,3.975,5.999940000599994e-05,24,2
+"architecture, with the open model (reversed order)",R4v-R2v,backup_share,40,0.38969755755711705,0.4098408245152715,-0.02014326695815442,-0.04108242302440012,-0.003988744127081665,0.01989980100198998,18,21

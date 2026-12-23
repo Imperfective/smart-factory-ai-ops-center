@@ -1,0 +1,24 @@
+{
+ "model": "Qwen/Qwen3-4B-Instruct-2507",
+ "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+ "license": "apache-2.0",
+ "quantisation": "bitsandbytes 4-bit NF4, compute dtype bfloat16",
+ "weights_bytes": {
+  "model-00001-of-00003.safetensors": 3957900840,
+  "model-00002-of-00003.safetensors": 3987450520,
+  "model-00003-of-00003.safetensors": 99630640
+ },
+ "torch": "2.11.0+cu128",
+ "transformers": "5.27.1",
+ "bitsandbytes": "0.51.0",
+ "accelerate": "1.16.0",
+ "python": "3.11.9",
+ "os": "Windows-10-10.0.26300-SP0",
+ "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU, 6 GB",
+ "scenarios": "first 60 registered seeds x loads medium, high x modes R2, R4 (240 shifts)",
+ "settings": "Study 2 registered settings (study2_run.STUDY2)",
+ "client_sha256": "c2ea638a2bcc029bbddfffe3951f8ca85ff1746bb338db7d9e72980255b526e7",
+ "runner_sha256": "f8d6978b7a0b67e8fb0404e5a5ef680093b4e60cc3e3f96070361151960f2441",
+ "started_utc": "2026-12-22T16:17:44Z",
+ "note": "A first complete run with float16 arithmetic (started 2026-12-22T13:38:19Z) had 5 answers with non-finite scores and was set aside; the reported run uses bfloat16 and repeats a pass with non-finite scores."
+}
