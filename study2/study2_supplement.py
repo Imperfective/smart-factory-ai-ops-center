@@ -167,8 +167,8 @@ def build():
               f"and in {int(OA.loc['R2', 'same_action'])} of {int(OA.loc['R2', 'matched_requests'])} in R2, where the only identical request of a shift is the first: there the open-weight model always chose to run both lines and the decision model to continue on the main line.", first_w=2.4)
     if have_order:
         QM = pd.read_csv(R("study2_open_model_order_means.csv")).set_index("arm"); QC = pd.read_csv(R("study2_open_model_order_contrasts.csv")); QA = pd.read_csv(R("study2_open_model_order_agreement.csv")).set_index("arm")
-        qn = {"R1": "R1 (rules)", "R2o": "R2o, options in the original order", "R2v": "R2o, options in reverse order", "R4r": "R4r (rules)", "R4o": "R4o, options in the original order", "R4v": "R4o, options in reverse order"}
-        rows = [[qn[a]] + [f(QM.loc[a, m], m) for m in mets] for a in QM.index]
+        qlab = {"R1": "R1 (rules)", "R2o": "R2o, options in the original order", "R2v": "R2o, options in reverse order", "R4r": "R4r (rules)", "R4o": "R4o, options in the original order", "R4v": "R4o, options in reverse order"}
+        rows = [[qlab[a]] + [f(QM.loc[a, m], m) for m in mets] for a in QM.index]
         for con, lab in (("R2v-R2o", "R2o: reverse − original order"), ("R4v-R4o", "R4o: reverse − original order"), ("R2v-R1", "R2o (reverse order) − R1"), ("R4v-R4r", "R4o (reverse order) − R4r")):
             g = QC[QC.contrast == con].set_index("metric")
             rows.append([lab] + [f"{f(g.loc[m, 'diff'], m)} [{f(g.loc[m, 'lo'], m)}, {f(g.loc[m, 'hi'], m)}]" for m in mets])
