@@ -1,7 +1,7 @@
 """Study 2: builds the supplement of the article (Online Resource 2, Tables S20 onwards) from the stored result tables.
 
 Reads the CSV tables and run files in results/ and writes results/Online_Resource_2.docx. Needs python-docx.
-Tables S28 and S29 (open-weight model, exploratory) are added when their tables are present.
+Tables S28 and S29 (open-weight model, exploratory) and Table S30 (its option-order control) are added when their tables are present.
 
     python study2/study2_supplement.py
 """
@@ -76,7 +76,8 @@ def build():
     per_load = raw.groupby(["arm", "load"]).size(); assert per_load.nunique() == 1; n_load = int(per_load.iloc[0])
     sec = Sx[(Sx.metric == "target_met") & ~Sx.label.str.startswith("H")]; o = np.argsort(sec.p.values); k = len(sec)
     holm_ok = bool(np.allclose(np.maximum.accumulate(np.minimum(1, sec.p.values[o] * (k - np.arange(k)))), sec.p_holm.values[o], atol=2e-4))
-    have_open = os.path.exists(R("study2_open_model_means.csv")); last = "S29" if have_open else "S27"
+    have_open = os.path.exists(R("study2_open_model_means.csv")); have_order = have_open and os.path.exists(R("study2_open_model_order_means.csv"))
+    last = "S30" if have_order else "S29" if have_open else "S27"
 
     doc = Document(); s0 = doc.sections[0]; s0.orientation = WD_ORIENT.LANDSCAPE; s0.page_width, s0.page_height = Cm(29.7), Cm(21.0)
     for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
@@ -164,6 +165,18 @@ def build():
               ["Contrast", "Plan completion", "Unsafe commands per shift", "Operating loss", "kWh per good part", "kWh per shift", "Escalations per shift", "Backup-line share", "p, plan completion"], rows,
               f"p values are unadjusted. On identical requests the open-weight model and the decision model chose the same action in {int(OA.loc['R4', 'same_action'])} of {int(OA.loc['R4', 'matched_requests'])} cases in R4 "
               f"and in {int(OA.loc['R2', 'same_action'])} of {int(OA.loc['R2', 'matched_requests'])} in R2, where the only identical request of a shift is the first: there the open-weight model always chose to run both lines and the decision model to continue on the main line.", first_w=2.4)
+    if have_order:
+        QM = pd.read_csv(R("study2_open_model_order_means.csv")).set_index("arm"); QC = pd.read_csv(R("study2_open_model_order_contrasts.csv")); QA = pd.read_csv(R("study2_open_model_order_agreement.csv")).set_index("arm")
+        qn = {"R1": "R1 (rules)", "R2o": "R2o, options in the original order", "R2v": "R2o, options in reverse order", "R4r": "R4r (rules)", "R4o": "R4o, options in the original order", "R4v": "R4o, options in reverse order"}
+        rows = [[qn[a]] + [f(QM.loc[a, m], m) for m in mets] for a in QM.index]
+        for con, lab in (("R2v-R2o", "R2o: reverse − original order"), ("R4v-R4o", "R4o: reverse − original order"), ("R2v-R1", "R2o (reverse order) − R1"), ("R4v-R4r", "R4o (reverse order) − R4r")):
+            g = QC[QC.contrast == con].set_index("metric")
+            rows.append([lab] + [f"{f(g.loc[m, 'diff'], m)} [{f(g.loc[m, 'lo'], m)}, {f(g.loc[m, 'hi'], m)}]" for m in mets])
+        table(doc, "Table S30.", f"Open-weight model, control for the order of the options (exploratory): the first 20 scenarios at both loads ({int(QM.shifts.iloc[0])} shifts per mode) run again with the options of every question lettered in reverse order. "
+              "Means, and paired differences [95% CI] on the same 40 pairs.",
+              ["Mode or contrast", "Plan completion", "Unsafe commands per shift", "Operating loss", "kWh per good part", "kWh per shift", "Escalations per shift", "Backup-line share"], rows,
+              f"On identical requests the model chose the same action under both orders in {int(QA.loc['R2', 'same_action'])} of {int(QA.loc['R2', 'matched_requests'])} cases in R2 and in {int(QA.loc['R4', 'same_action'])} of {int(QA.loc['R4', 'matched_requests'])} in R4. "
+              f"The first decision of a shift was the same in {int(QA.loc['R2', 'first_same']) + int(QA.loc['R4', 'first_same'])} of {int(QA.loc['R2', 'first_decisions']) + int(QA.loc['R4', 'first_decisions'])} shifts (run both lines).", first_w=4.6)
     para(doc, "Deviations from and additions to the pre-registration", bold=True, size=11, after=4)
     txt = ("The sample size, seeds, plant settings, hypotheses, tests and equivalence margin were applied as registered. The following points go beyond the registered plan. (1) The registered sensitivity run on the repeat-fault probability did not change any of the "
            "registered modes, so R1 was run at probabilities 0.0 and 0.6 (Table S26); these runs are labelled as unregistered in the article. (2) The rule-based modes were run twice, on two computers with different software versions; all runs agreed in every recorded "
@@ -171,6 +184,8 @@ def build():
     if have_open:
         txt += (" (3) The comparison with an open-weight model (Tables S28 and S29) was added after the confirmatory analysis. A first complete run of it with float16 arithmetic returned non-finite scores in 5 answers and was set aside; "
                 "the reported run uses bfloat16 arithmetic, in which no such score occurred.")
+    if have_order:
+        txt += " (4) The control for the order of the options (Table S30) was added after the open-weight comparison had been analyzed."
     para(doc, txt, size=10)
     doc.save(R("Online_Resource_2.docx"))
     d2 = Document(R("Online_Resource_2.docx")); print(len(d2.tables), "tables;", [len(t.rows) for t in d2.tables])
